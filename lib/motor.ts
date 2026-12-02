@@ -250,14 +250,20 @@ export class Motor {
     // concorrentes
     if (sala.fase !== "encerrada" && agora >= (this.e.proximoConcorrente[p.id] ?? 0)) {
       this.e.proximoConcorrente[p.id] = agora + 2600 + this.r() * 4200;
-      const it = p.itens[Math.floor(this.r() * p.itens.length)];
+      const armado = (this.e.proxima[p.id] ?? "normal") !== "normal";
+      const chao = (x: Pregao["itens"][number]) => x.piso - x.decremento * (x.n % 2 === 0 ? 6 : -3);
+      const cabe = (x: Pregao["itens"][number]) => {
+        const mx = this.melhor(sala, x.n);
+        return !!mx && centavos(mx.valor - x.decremento) >= chao(x);
+      };
+      // com um teste armado, o concorrente cobre um item em que ainda pode cobrir
+      const it = armado ? (p.itens.find(cabe) ?? p.itens[0]) : p.itens[Math.floor(this.r() * p.itens.length)];
       const m = this.melhor(sala, it.n);
-      const chao = it.piso - it.decremento * (it.n % 2 === 0 ? 6 : -3);
       if (m) {
-        const v = centavos(m.valor - it.decremento * (1 + Math.floor(this.r() * 2)));
-        if (v >= chao) {
+        const v = centavos(m.valor - it.decremento * (armado ? 1 : 1 + Math.floor(this.r() * 2)));
+        if (v >= chao(it)) {
           sala.lances.push({ id: this.id("s"), item: it.n, valor: v, nosso: false, fornecedor: FORNECEDORES[Math.floor(this.r() * FORNECEDORES.length)], em: agora });
-          this.e.proximaDecisao[`${p.id}:${it.n}`] = agora + 1300 + this.r() * 1500;
+          this.e.proximaDecisao[`${p.id}:${it.n}`] = agora + (armado ? 1300 : 1300 + this.r() * 1500);
           this.prorroga(sala, p, it.n, agora);
         }
       }
@@ -403,7 +409,14 @@ export class Motor {
   setProxima(pregaoId: string, modo: Resposta) {
     this.e.proxima = { ...this.e.proxima, [pregaoId]: modo };
     // com um teste armado, um concorrente cobre logo e o robô responde em seguida
-    if (modo !== "normal") this.e.proximoConcorrente[pregaoId] = Math.min(this.e.proximoConcorrente[pregaoId] ?? Infinity, this.e.agora + 600);
+    if (modo !== "normal") {
+      const p = this.pregao(pregaoId);
+      this.e.proximoConcorrente[pregaoId] = this.e.agora + 600;
+      p?.itens.forEach((it) => {
+        const k = `${pregaoId}:${it.n}`;
+        this.e.proximaDecisao[k] = Math.max(this.e.proximaDecisao[k] ?? 0, this.e.agora + 2000);
+      });
+    }
     this.muda();
   }
   alternaRoboGeral() {
