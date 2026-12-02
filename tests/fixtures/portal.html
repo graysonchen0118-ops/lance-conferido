@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Portal de compras · sala de disputa</title></head>
+<body>
+<main id="propostas">
+  <h1>Minhas propostas</h1>
+  <table>
+    <tr><th>Pregão</th><th>Órgão</th><th></th></tr>
+    <tr><td>058/2026</td><td>Secretaria Municipal de Saúde</td><td><button data-abre>Sala de disputa</button></td></tr>
+    <tr><td>061/2026</td><td>Secretaria Municipal de Educação</td><td><button>Sala de disputa</button></td></tr>
+  </table>
+</main>
+<main id="sala" data-sala hidden>
+  <p><span data-fase>Lances abertos</span> · <span data-tempo>09:41</span></p>
+  <table><tbody id="itens"></tbody></table>
+</main>
+<script>
+  const brl = (v) => v == null ? "-" : "R$ " + v.toFixed(2).replace(".", ",");
+  document.querySelector("[data-abre]").onclick = () => {
+    document.getElementById("propostas").hidden = true;
+    document.getElementById("sala").hidden = false;
+    atualiza();
+    setInterval(atualiza, 300);
+  };
+  async function atualiza() {
+    const r = await fetch("/sala/estado");
+    const s = await r.json();
+    const tela = s.tela || s;
+    document.querySelector("[data-fase]").textContent = { aberta: "Lances abertos", prorrogacao: "Prorrogação automática", encerrada: "Encerrada" }[tela.itens[0].fase];
+    const t = tela.itens[0].tempoRestante;
+    document.querySelector("[data-tempo]").textContent = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+    const corpo = document.getElementById("itens");
+    for (const i of tela.itens) {
+      let tr = corpo.querySelector(`tr[data-item="${i.numero}"]`);
+      if (!tr) {
+        tr = document.createElement("tr");
+        tr.dataset.item = i.numero;
+        tr.innerHTML = `<td>${i.numero}</td><td data-melhor></td><td data-nosso></td><td data-posicao></td><td><input name="valor"><button>Enviar lance</button></td>`;
+        tr.querySelector("button").onclick = () => fetch("/lance", { method: "POST", body: JSON.stringify({ item: i.numero, valor: tr.querySelector("input").value }) });
+        corpo.appendChild(tr);
+      }
+      tr.querySelector("[data-melhor]").textContent = brl(i.melhorLance);
+      tr.querySelector("[data-nosso]").textContent = brl(i.nossoLance);
+      tr.querySelector("[data-posicao]").textContent = i.nossaPosicao ? i.nossaPosicao + "º" : "-";
+    }
+  }
+</script>
+</body>
+</html>
