@@ -1,6 +1,6 @@
 // Worker: as mesmas regras de lib/robo, agora agindo num navegador de verdade com Playwright.
 // Um adaptador por portal; os dois portais da primeira etapa usam o mesmo sistema.
-import type { Page } from "@playwright/test";
+import type { Page, Response } from "@playwright/test";
 import { confirmarLance } from "../lib/robo/confirmar";
 import { conferirLeitura } from "../lib/robo/conferir";
 import type { Fase, ItemLido, LanceEnviado, LeituraSala, RespostaPortal } from "../lib/robo/tipos";
@@ -63,16 +63,23 @@ export async function lerSala(page: Page, pregao: string, dados: () => LeituraSa
 
 /** Envia o lance e só devolve aceito quando a resposta e a sala concordam. */
 export async function darLance(page: Page, lance: LanceEnviado, limiteMs = 4000) {
+  const ehLance = (r: Response) =>
+    r.url().endsWith("/lance") && r.request().method() === "POST";
   const resposta = page
-    .waitForResponse((r) => r.url().endsWith("/lance") && r.request().method() === "POST", { timeout: limiteMs })
+    .waitForResponse(ehLance, { timeout: limiteMs })
     .then((r) => r.json() as Promise<RespostaPortal>)
     .catch(() => null);
   const linha = page.locator(`tr[data-item="${lance.item}"]`);
-  await linha.locator('input[name="valor"]').fill(lance.valor.toFixed(2).replace(".", ","));
+  const valor = lance.valor.toFixed(2).replace(".", ",");
+  await linha.locator('input[name="valor"]').fill(valor);
   await linha.getByRole("button", { name: "Enviar lance" }).click();
   const r = await resposta;
-  // a resposta costuma chegar antes de a tela se atualizar: espera a sala mostrar o lance, com limite
-  const naTela = lance.valor.toFixed(2).replace(".", ",");
-  await linha.locator("[data-nosso]").filter({ hasText: naTela }).waitFor({ timeout: r?.ok ? 1500 : 900 }).catch(() => undefined);
+  // a resposta costuma chegar antes de a tela se atualizar:
+  // espera a sala mostrar o lance, com limite
+  await linha
+    .locator("[data-nosso]")
+    .filter({ hasText: valor })
+    .waitFor({ timeout: r?.ok ? 1500 : 900 })
+    .catch(() => undefined);
   return confirmarLance(lance, r, await lerTela(page, lance.pregao));
 }

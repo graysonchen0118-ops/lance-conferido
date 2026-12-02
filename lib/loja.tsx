@@ -14,7 +14,13 @@ export function Provedor({ children }: { children: React.ReactNode }) {
     m.tick(Date.now());
     setMotor(m);
     const t = setInterval(() => m.tick(Date.now()), 500);
-    return () => clearInterval(t);
+    const sai = () => m.salva();
+    window.addEventListener("pagehide", sai);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pagehide", sai);
+      m.salva();
+    };
   }, []);
   return <Ctx.Provider value={motor}>{children}</Ctx.Provider>;
 }

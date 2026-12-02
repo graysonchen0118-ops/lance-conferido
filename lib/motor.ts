@@ -130,6 +130,9 @@ export class Motor {
     this.e = { ...this.e };
     this.ouvintes.forEach((f) => f());
   }
+  salva() {
+    this.grava(Date.now(), true);
+  }
   private grava(agora: number, ja = false) {
     if (!ja && agora - this.gravadoEm < 4000) return;
     this.gravadoEm = agora;
@@ -296,7 +299,7 @@ export class Motor {
       if (pe.etapa === "enviado" && agora >= l.enviadoEm + LIMITE_RESPOSTA) {
         l.conf = { estado: "sem_resposta", proximo: "reler a sala antes de qualquer lance novo" };
         pe.etapa = "relendo";
-        pe.relerEm = agora + 1500;
+        pe.relerEm = agora + 2500;
         this.acao({ em: agora, pregaoId: p.id, tipo: "resposta", item: l.item, texto: `Sem resposta do portal em 4 s para ${real(l.valor)}. Não conta como recusa: relendo a sala.`, tom: "alerta" });
         continue;
       }
@@ -399,6 +402,8 @@ export class Motor {
   // ---------- ações da equipe ----------
   setProxima(pregaoId: string, modo: Resposta) {
     this.e.proxima = { ...this.e.proxima, [pregaoId]: modo };
+    // com um teste armado, um concorrente cobre logo e o robô responde em seguida
+    if (modo !== "normal") this.e.proximoConcorrente[pregaoId] = Math.min(this.e.proximoConcorrente[pregaoId] ?? Infinity, this.e.agora + 600);
     this.muda();
   }
   alternaRoboGeral() {

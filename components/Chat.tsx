@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCheck, Clock3, Search } from "lucide-react";
 import { useMotor } from "@/lib/loja";
 import { coberturaChat, NOMES_STATUS } from "@/lib/consulta";
@@ -13,6 +13,12 @@ export default function Chat() {
   const [sel, setSel] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [soNovas, setSoNovas] = useState(false);
+  const lista = useRef<HTMLOListElement>(null);
+  const ultimo = e ? e.mensagens.filter((m) => m.pregao === (sel ?? e.pregoes.find((p) => p.chat)?.id)).length : 0;
+  useEffect(() => {
+    const el = lista.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [sel, ultimo, q]);
 
   const seguidos = useMemo(() => (e ? e.pregoes.filter((p) => p.chat) : []), [e]);
   const pontos = useMemo(
@@ -37,7 +43,7 @@ export default function Chat() {
     const ms = e.mensagens.filter((m) => m.pregao === id);
     return ms[ms.length - 1];
   };
-  const lista = seguidos.filter((p) => !soNovas || c.pendentes(p.id) > 0 || (ultima(p.id)?.em ?? 0) > e.agora - 60_000);
+  const visiveis = seguidos.filter((p) => !soNovas || c.pendentes(p.id) > 0 || (ultima(p.id)?.em ?? 0) > e.agora - 60_000);
 
   return (
     <div className="pagina">
@@ -68,7 +74,7 @@ export default function Chat() {
                 <input type="checkbox" checked={soNovas} onChange={(ev) => setSoNovas(ev.target.checked)} /> Só com movimento
               </label>
             </div>
-            {lista.map((p) => {
+            {visiveis.map((p) => {
               const pend = c.pendentes(p.id);
               const cur = e.cursores[p.id];
               return (
@@ -91,7 +97,7 @@ export default function Chat() {
                 </button>
               );
             })}
-            {!lista.length ? <p className="mudo pequeno">Nenhum pregão com mensagem no último minuto.</p> : null}
+            {!visiveis.length ? <p className="mudo pequeno">Nenhum pregão com mensagem no último minuto.</p> : null}
           </div>
         </section>
 
@@ -106,7 +112,7 @@ export default function Chat() {
             </label>
           </div>
           {msgs.length ? (
-            <ol className="mensagens">
+            <ol className="mensagens" ref={lista}>
               {msgs.map((m, i) => {
                 const mesmoSegundo = msgs[i - 1]?.em === m.em || msgs[i + 1]?.em === m.em;
                 return (

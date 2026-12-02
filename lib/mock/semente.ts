@@ -149,6 +149,14 @@ export function semear(agora: number, seed = 2026): Semente {
         }
       }
     });
+  // nos pregões em análise de hoje, a última fala do pregoeiro sai no mesmo segundo do aviso do sistema
+  pregoes
+    .filter((p) => p.status === "em_analise" && p.sessao >= hoje)
+    .forEach((p, i) => {
+      const t = agora - (3 + i * 5) * MIN;
+      msg(p.id, t, "Pregoeiro", FALAS.aceito(1));
+      msg(p.id, t, "Sistema", "Mensagem registrada no item 1.");
+    });
   const visiveis = mensagens.filter((m) => m.em <= agora);
 
   // seis dias anteriores do chat, para a régua do Marco 3
